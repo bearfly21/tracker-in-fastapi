@@ -13,11 +13,19 @@ app_route = APIRouter(
     dependencies=[Depends(JWTBearer())]  
 )
 
+from accounts.auth_handler import decode_jwt
+
+def get_user_id_from_token(token: str):
+    decoded = decode_jwt(token)
+    if not decoded or "user_id" not in decoded:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    return decoded["user_id"]
+
 
 @app_route.post("/income/", response_model=IncomeSchema, status_code=status.HTTP_201_CREATED)
 def create_income(income: IncomeCreateSchema, db: Session = Depends(get_db), token: str = Depends(JWTBearer())):
-    from accounts.auth_handler import decode_jwt
-    user_id = decode_jwt(token)["user_id"]
+    user_id = get_user_id_from_token(token)
+
     db_income = Income(
         amount=income.amount,
         description=income.description,
@@ -32,15 +40,13 @@ def create_income(income: IncomeCreateSchema, db: Session = Depends(get_db), tok
 
 @app_route.get("/income/", response_model=List[IncomeSchema])
 def list_incomes(db: Session = Depends(get_db), token: str = Depends(JWTBearer())):
-    from accounts.auth_handler import decode_jwt
-    user_id = decode_jwt(token)["user_id"]
+    user_id = get_user_id_from_token(token)
     return db.query(Income).filter(Income.user_id == user_id).all()
 
 
 @app_route.post("/expense/", response_model=ExpenseSchema, status_code=status.HTTP_201_CREATED)
 def create_expense(expense: ExpenseCreateSchema, db: Session = Depends(get_db), token: str = Depends(JWTBearer())):
-    from accounts.auth_handler import decode_jwt
-    user_id = decode_jwt(token)["user_id"]
+    user_id = get_user_id_from_token(token)
     db_expense = Expense(
         amount=expense.amount,
         description=expense.description,
@@ -55,15 +61,14 @@ def create_expense(expense: ExpenseCreateSchema, db: Session = Depends(get_db), 
 
 @app_route.get("/expense/", response_model=List[ExpenseSchema])
 def list_expenses(db: Session = Depends(get_db), token: str = Depends(JWTBearer())):
-    from accounts.auth_handler import decode_jwt
-    user_id = decode_jwt(token)["user_id"]
+   
+    user_id = get_user_id_from_token(token)
     return db.query(Expense).filter(Expense.user_id == user_id).all()
 
 
 @app_route.get("/summary/")
 def summary(db: Session = Depends(get_db), token: str = Depends(JWTBearer())):
-    from accounts.auth_handler import decode_jwt
-    user_id = decode_jwt(token)["user_id"]
+    user_id = get_user_id_from_token(token)
     total_income = sum([i.amount for i in db.query(Income).filter(Income.user_id==user_id).all()])
     total_expense = sum([e.amount for e in db.query(Expense).filter(Expense.user_id==user_id).all()])
     return {
